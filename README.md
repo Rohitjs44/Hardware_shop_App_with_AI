@@ -1,3 +1,4 @@
+# Hardware_shop_App_with_AI
 # Hardware Shop: Backend (Phase 1)
 
 FastAPI + PostgreSQL. Auth (OTP + JWT), roles (customer / owner / developer), products CRUD, audit logs.
