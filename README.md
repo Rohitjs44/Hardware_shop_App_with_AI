@@ -1,0 +1,1 @@
+# Hardware_shop_App_with_AI
