@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: hardware-shop
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: STAFF_SETUP_CODE
+        sync: false
+      - key: OWNER_PHONES
+        sync: false
+      - key: DEVELOPER_PHONES
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FAST2SMS_API_KEY
+        sync: false
+      - key: DEBUG
+        value: "false"
+      - key: ENABLE_DOCS
+        value: "false"
+      - key: ALLOWED_ORIGINS
+        value: same-origin
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_THINKING
+        value: low

@@ -1,0 +1,102 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hardware Shop</title>
+<style>
+:root{--bg:#F4F1EA;--card:#fff;--ink:#1B1F24;--mut:#5C6068;--acc:#C2410C;--line:#CFC9BB}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:90px}
+header{display:flex;gap:10px;align-items:center;padding:14px 16px;background:var(--ink);color:#fff}
+header b{flex:1;font-size:18px}#who{font-size:12px;background:var(--acc);padding:4px 10px;border-radius:12px}
+nav{display:flex;gap:8px;padding:12px 16px;overflow-x:auto;max-width:760px;margin:0 auto}
+main{max-width:760px;margin:0 auto;padding:0 16px}
+button,input,select{font:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;white-space:nowrap}
+button.p,nav button.on{background:var(--acc);color:#fff;border:0}button:disabled{opacity:.5}
+input,select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#fff}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:0 0 10px}
+.row{display:flex;gap:8px;align-items:center}.sp{flex:1}.grid{display:grid;gap:8px}
+.mut{color:var(--mut);font-size:13px}
+.badge{font-size:12px;padding:3px 9px;border-radius:10px;background:#E4DFD2}
+.pending{background:#FFE4CC}.accepted,.ready{background:#CFEFE6}.delivered{background:#CDE8C8}.rejected,.cancelled{background:#F3D2D2}
+#bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px}
+#bar .row{max-width:760px;margin:0 auto}
+#toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;max-width:90%;z-index:5}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:8px 4px;border-bottom:1px solid #eee;vertical-align:top}
+</style></head><body>
+<header><b>Hardware Shop</b><span id="who" hidden></span><button id="out" hidden>Logout</button></header>
+<nav id="nav"></nav><main id="view"></main><div id="bar" hidden></div><div id="toast" hidden></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const rs=n=>"₹"+Number(n).toLocaleString("en-IN"),UNITS=["piece","meter","kg","box","coil"];
+let token=localStorage.t||"",role=localStorage.r||"",cats=[],cart={},cur="",PS={};
+const staff=()=>role!=="customer";
+function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3500)}
+async function api(p,o={}){
+  const r=await fetch(p,{method:o.method||"GET",headers:{"Content-Type":"application/json",...(token&&{Authorization:"Bearer "+token})},body:o.body&&JSON.stringify(o.body)});
+  if(r.status===401&&token){logout();throw new Error("Dobara login karo")}
+  const d=r.status===204?null:await r.json().catch(()=>null);
+  if(!r.ok){const x=d&&d.detail;throw new Error(typeof x==="string"?x:"Input galat hai ("+r.status+")")}
+  return d}
+function logout(){localStorage.clear();token=role="";cart={};boot()}
+function login(){
+  $("#nav").innerHTML="";$("#who").hidden=true;$("#out").hidden=true;$("#bar").hidden=true;
+  $("#view").innerHTML=`<div class="card grid"><h2>Login</h2><input id="ph" inputmode="numeric" maxlength="10" placeholder="10 digit mobile number"><input id="pn" type="password" placeholder="PIN / password"><button class="p" data-act="signin">Login</button><details><summary>OTP se login (customer)</summary><div class="grid" style="margin-top:8px"><button data-act="otp">OTP bhejo</button><div id="o2" class="grid" hidden><input id="ot" inputmode="numeric" maxlength="6" placeholder="6 digit OTP"><button class="p" data-act="verify">Login</button></div></div></details><details><summary>Naya account / PIN set karo</summary><div class="grid" style="margin-top:8px"><input id="nm" placeholder="Naam"><input id="sc" placeholder="Setup code (sirf owner/developer)"><input id="so" inputmode="numeric" maxlength="6" placeholder="OTP (jab SMS chalu ho)"><button data-act="otp2">OTP bhejo</button><button data-act="signup">PIN set karo</button></div></details></div>`}
+async function auth(path,body){const d=await api(path,{method:"POST",body});token=localStorage.t=d.access_token;role=localStorage.r=d.role;boot()}
+const catOpts=()=>cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
+async function pProducts(){
+  if(!cats.length)cats=await api("/categories");
+  $("#view").innerHTML=`<div class="row" style="margin-bottom:10px"><input id="q" placeholder="Pipe, wire, tap dhundo..."><select id="cf" style="width:auto"><option value="">Sab</option>${catOpts()}</select></div>
+  ${staff()?`<button class="p" data-act="newp" style="margin-bottom:10px">+ Naya product</button><div id="nf" hidden class="card grid"><input id="n_name" placeholder="Naam"><input id="n_brand" placeholder="Brand"><select id="n_cat">${catOpts()}</select><input id="n_size" placeholder="Size (3/4 inch, 90m)"><select id="n_unit">${UNITS.map(u=>`<option>${u}</option>`).join("")}</select><input id="n_price" type="number" placeholder="Price"><input id="n_stock" type="number" placeholder="Stock"><button class="p" data-act="savep">Save</button></div>`:""}<div id="pl"></div>`;
+  let h;$("#q").oninput=()=>{clearTimeout(h);h=setTimeout(loadP,300)};$("#cf").onchange=loadP;loadP()}
+async function loadP(){
+  const c=$("#cf").value,ps=await api(`/products?query=${encodeURIComponent($("#q").value)}&limit=100${c?"&category_id="+c:""}`);
+  PS=Object.fromEntries(ps.map(p=>[p.id,p]));
+  $("#pl").innerHTML=ps.map(p=>`<div class="card row"><div class="sp"><b>${esc(p.name)}</b> ${p.is_active?"":'<span class="badge">hidden</span>'}<div class="mut">${esc(p.brand)} ${esc(p.size)} · ${p.stock_qty>0?p.stock_qty+" stock":"Stock khatam"}</div><div><b>${rs(p.price)}</b> / ${p.unit}</div></div>
+  ${staff()?`<button data-act="price" data-id="${p.id}">Price</button><button data-act="stock" data-id="${p.id}">Stock</button><button data-act="del" data-id="${p.id}">Delete</button>`:`<button class="p" data-act="add" data-id="${p.id}" ${p.stock_qty>0?"":"disabled"}>Add</button>`}</div>`).join("")||'<p class="mut">Koi product nahi mila</p>'}
+function rc(r){
+  const O={pending:[["accepted","Accept","p"],["rejected","Reject",""]],accepted:[["ready","Ready hai","p"]],ready:[["delivered","Delivered","p"]]};
+  const acts=role==="owner"?(O[r.status]||[]).map(a=>`<button class="${a[2]}" data-act="st" data-id="${r.id}" data-s="${a[0]}">${a[1]}</button>`).join(""):(role==="customer"&&r.status==="pending"?`<button data-act="cancel" data-id="${r.id}">Cancel</button>`:"");
+  return `<div class="card"><div class="row"><b class="sp">#${r.id}${staff()?" · Customer "+r.customer_id:""}</b><span class="badge ${r.status}">${r.status}</span></div>${r.items.map(i=>`<div class="mut">${esc(i.product_name)} × ${i.qty} @ ${rs(i.price_at_request)}</div>`).join("")}<div class="row" style="margin-top:8px"><b class="sp">${rs(r.total)}</b>${acts}</div>${r.note?`<div class="mut">Note: ${esc(r.note)}</div>`:""}${r.owner_note?`<div class="mut">Owner: ${esc(r.owner_note)}</div>`:""}</div>`}
+async function pMine(){const rs_=await api("/requests/mine");$("#view").innerHTML=rs_.map(rc).join("")||'<p class="mut">Abhi koi request nahi. Products tab se items add karo.</p>'}
+async function pAllReq(){
+  $("#view").innerHTML=`<select id="sf" style="margin-bottom:10px"><option value="">Saari requests</option>${["pending","accepted","ready","delivered","rejected","cancelled"].map(s=>`<option>${s}</option>`).join("")}</select><div id="rl"></div>`;
+  const load=async()=>{const s=$("#sf").value,l=await api("/requests"+(s?"?status="+s:""));$("#rl").innerHTML=l.map(rc).join("")||'<p class="mut">Koi request nahi</p>'};
+  $("#sf").onchange=()=>load().catch(e=>toast(e.message));await load()}
+async function pLow(){const l=await api("/products/low-stock");$("#view").innerHTML=l.map(p=>`<div class="card row"><div class="sp"><b>${esc(p.name)}</b><div class="mut">Sirf ${p.stock_qty} bacha (limit ${p.low_stock_limit})</div></div><button data-act="stock" data-id="${p.id}">Stock</button></div>`).join("")||'<p class="mut">Sab products ka stock theek hai</p>'}
+async function pUsers(){const u=await api("/admin/users");$("#view").innerHTML=`<div class="card"><table><tr><th>ID</th><th>Phone</th><th>Role</th></tr>${u.map(x=>`<tr><td>${x.id}</td><td>${esc(x.phone)}<div class="mut">${esc(x.name)}</div></td><td>${x.role==="developer"?"developer (fixed)":`<select data-act="role" data-id="${x.id}">${["customer","owner"].map(r=>`<option ${r===x.role?"selected":""}>${r}</option>`).join("")}</select>`}</td></tr>`).join("")}</table></div>`}
+async function pAudit(){const l=await api("/admin/audit-logs?limit=100");$("#view").innerHTML=`<div class="card"><table><tr><th>Kab</th><th>Kisne</th><th>Kya</th></tr>${l.map(x=>`<tr><td class="mut">${esc(new Date(x.at).toLocaleString("en-IN"))}</td><td>User ${x.user_id}</td><td><b>${esc(x.action)}</b> ${esc(x.entity)} #${x.entity_id}<div class="mut">${esc(JSON.stringify(x.detail))}</div></td></tr>`).join("")}</table></div>`}
+const TABS={customer:{"Products":pProducts,"Meri Requests":pMine},owner:{"Requests":pAllReq,"Products":pProducts,"Low stock":pLow},developer:{"Users":pUsers,"Audit logs":pAudit,"Requests":pAllReq}};
+function drawBar(){
+  const ids=Object.keys(cart),b=$("#bar");
+  if(role!=="customer"||cur!=="Products"||!ids.length){b.hidden=true;return}
+  const n=ids.reduce((a,i)=>a+cart[i].n,0),t=ids.reduce((a,i)=>a+cart[i].n*cart[i].price,0);
+  b.hidden=false;b.innerHTML=`<div class="row"><div class="sp"><b>${n} items</b> · ${rs(t)}</div><button data-act="clear">Hatao</button><button class="p" data-act="send">Request bhejo</button></div>`}
+async function show(t){cur=t;document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));drawBar();try{await TABS[role][t]()}catch(e){toast(e.message)}}
+function boot(){
+  if(!token||!TABS[role]){login();return}
+  $("#who").hidden=false;$("#who").textContent=role;$("#out").hidden=false;
+  const t=Object.keys(TABS[role]);$("#nav").innerHTML=t.map(x=>`<button data-act="tab" data-t="${x}">${x}</button>`).join("");show(t[0])}
+const reload=()=>show(cur);
+const ACT={
+  async signin(){await auth("/auth/login",{phone:$("#ph").value.trim(),pin:$("#pn").value})},
+  async otp(){const d=await api("/auth/send-otp",{method:"POST",body:{phone:$("#ph").value.trim()}});$("#o2").hidden=false;if(d.otp){$("#ot").value=d.otp;toast("Dev mode OTP: "+d.otp)}},
+  async verify(){await auth("/auth/verify-otp",{phone:$("#ph").value.trim(),otp:$("#ot").value.trim(),name:$("#nm")?$("#nm").value.trim():""})},
+  async otp2(){const d=await api("/auth/send-otp",{method:"POST",body:{phone:$("#ph").value.trim()}});if(d.otp){$("#so").value=d.otp;toast("Dev mode OTP: "+d.otp)}else toast("OTP SMS se bhej diya")},
+  async signup(){await auth("/auth/register",{phone:$("#ph").value.trim(),pin:$("#pn").value,name:$("#nm").value.trim(),setup_code:$("#sc").value,otp:$("#so").value.trim()})},
+  tab(b){show(b.dataset.t)},
+  add(b,id){const p=PS[id],c=cart[id]||(cart[id]={n:0,price:p.price,name:p.name});c.n=Math.min(c.n+1,p.stock_qty);drawBar();toast(p.name+" cart mein")},
+  clear(){cart={};drawBar()},
+  async send(){const items=Object.keys(cart).map(i=>({product_id:+i,qty:cart[i].n}));await api("/requests",{method:"POST",body:{note:prompt("Koi note? (optional)")||"",items}});cart={};toast("Request shop ko bhej di");show("Meri Requests")},
+  async cancel(b,id){await api(`/requests/${id}/cancel`,{method:"PATCH"});reload()},
+  async st(b,id){const s=b.dataset.s,note=s==="rejected"?prompt("Reject ka karan (optional)")||"":"";await api(`/requests/${id}/status`,{method:"PATCH",body:{status:s,owner_note:note}});reload()},
+  newp(){$("#nf").hidden=!$("#nf").hidden},
+  async savep(){await api("/products",{method:"POST",body:{name:$("#n_name").value.trim(),brand:$("#n_brand").value.trim(),category_id:+$("#n_cat").value,size:$("#n_size").value.trim(),unit:$("#n_unit").value,price:+$("#n_price").value,stock_qty:+$("#n_stock").value||0}});toast("Product add ho gaya");reload()},
+  async price(b,id){const v=prompt("Naya price",PS[id].price);if(v===null)return;await api(`/products/${id}/price`,{method:"PATCH",body:{price:+v}});reload()},
+  async stock(b,id){const v=prompt("Naya stock",PS[id]?PS[id].stock_qty:0);if(v===null)return;await api(`/products/${id}/stock`,{method:"PATCH",body:{stock_qty:+v}});reload()},
+  async del(b,id){if(!confirm("Product hide kar dein?"))return;await api(`/products/${id}`,{method:"DELETE"});reload()}
+};
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-act]");if(!b||b.tagName==="SELECT")return;
+  try{await ACT[b.dataset.act](b,b.dataset.id)}catch(x){toast(x.message)}});
+document.addEventListener("change",async e=>{const s=e.target;if(s.dataset.act!=="role")return;
+  if(!confirm("Role badalna hai?")){reload();return}
+  try{await api(`/admin/users/${s.dataset.id}/role`,{method:"PATCH",body:{role:s.value}});toast("Role badal diya")}catch(x){toast(x.message);reload()}});
+$("#out").onclick=logout;boot();
+</script></body></html>
