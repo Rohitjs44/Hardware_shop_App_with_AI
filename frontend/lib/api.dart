@@ -22,11 +22,16 @@ class Api {
   static String _defaultUrl() {
     if (kIsWeb) {
       final host = Uri.base.host;
-      if (host == 'localhost' || host == '127.0.0.1') return 'http://localhost:8080'; // flutter run ke time
-      return Uri.base.origin; // online site: app aur API ek hi jagah se chalte hain
+
+      if (host == 'localhost' || host == '127.0.0.1') {
+        return 'http://localhost:8080';
+      }
+
+      return 'https://hardware-shop-app-with-ai.onrender.com';
     }
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8080'; // Android emulator se PC ka localhost
+
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'https://hardware-shop-app-with-ai.onrender.com';
     }
     return 'http://localhost:8080';
   }
@@ -58,13 +63,23 @@ class Api {
   }
 
   static Future<dynamic> get(String path) => _call('GET', path);
-  static Future<dynamic> post(String path, Map<String, dynamic> body, {Duration? timeout}) =>
-      _call('POST', path, body, timeout);
-  static Future<dynamic> patch(String path, [Map<String, dynamic>? body]) => _call('PATCH', path, body);
-  static Future<dynamic> put(String path, Map<String, dynamic> body) => _call('PUT', path, body);
+  static Future<dynamic> post(
+    String path,
+    Map<String, dynamic> body, {
+    Duration? timeout,
+  }) => _call('POST', path, body, timeout);
+  static Future<dynamic> patch(String path, [Map<String, dynamic>? body]) =>
+      _call('PATCH', path, body);
+  static Future<dynamic> put(String path, Map<String, dynamic> body) =>
+      _call('PUT', path, body);
   static Future<dynamic> delete(String path) => _call('DELETE', path);
 
-  static Future<dynamic> _call(String method, String path, [Map<String, dynamic>? body, Duration? timeout]) async {
+  static Future<dynamic> _call(
+    String method,
+    String path, [
+    Map<String, dynamic>? body,
+    Duration? timeout,
+  ]) async {
     final req = http.Request(method, Uri.parse('$baseUrl$path'));
     req.headers['Content-Type'] = 'application/json';
     if (token != null) req.headers['Authorization'] = 'Bearer $token';
@@ -72,11 +87,17 @@ class Api {
 
     http.Response r;
     try {
-      r = await http.Response.fromStream(await req.send().timeout(timeout ?? const Duration(seconds: 15)));
+      r = await http.Response.fromStream(
+        await req.send().timeout(timeout ?? const Duration(seconds: 15)),
+      );
     } on TimeoutException {
-      throw ApiException('Server ne time par jawab nahi diya. Thodi der baad dobara try karo.');
+      throw ApiException(
+        'Server ne time par jawab nahi diya. Thodi der baad dobara try karo.',
+      );
     } catch (_) {
-      throw ApiException('Server se connect nahi ho paya. Check karo ki server chalu hai aur server address sahi hai.');
+      throw ApiException(
+        'Server se connect nahi ho paya. Check karo ki server chalu hai aur server address sahi hai.',
+      );
     }
     if (r.statusCode == 401 && token != null) {
       await logout();
@@ -90,15 +111,30 @@ class Api {
     }
     if (r.statusCode >= 400) {
       final d = data is Map ? data['detail'] : null;
-      throw ApiException(d is String ? d : 'Input galat hai (${r.statusCode})', r.statusCode);
+      throw ApiException(
+        d is String ? d : 'Input galat hai (${r.statusCode})',
+        r.statusCode,
+      );
     }
     return data;
   }
 
-  static Future<void> login(String phone, String pin) => _auth('/auth/login', {'phone': phone, 'pin': pin});
+  static Future<void> login(String phone, String pin) =>
+      _auth('/auth/login', {'phone': phone, 'pin': pin});
 
-  static Future<void> register(String phone, String pin, String name, String setupCode, {String otp = ''}) =>
-      _auth('/auth/register', {'phone': phone, 'pin': pin, 'name': name, 'setup_code': setupCode, 'otp': otp});
+  static Future<void> register(
+    String phone,
+    String pin,
+    String name,
+    String setupCode, {
+    String otp = '',
+  }) => _auth('/auth/register', {
+    'phone': phone,
+    'pin': pin,
+    'name': name,
+    'setup_code': setupCode,
+    'otp': otp,
+  });
 
   static Future<void> resetPin(String phone, String otp, String newPin) =>
       _auth('/auth/reset-pin', {'phone': phone, 'otp': otp, 'new_pin': newPin});
@@ -128,6 +164,7 @@ class Api {
     token = d['access_token'] as String;
     await p.setString('token', token!);
     await p.setString('role', d['role'] as String);
-    role.value = d['role'] as String; // ye last mein, taaki UI naye token ke saath badle
+    role.value =
+        d['role'] as String; // ye last mein, taaki UI naye token ke saath badle
   }
 }
